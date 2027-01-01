@@ -157,7 +157,9 @@ Two VS Code realities needed client-side adapters, both implemented as
 
 Releases go to the Visual Studio Marketplace and Open VSX from CI, gated on
 owner-held tokens. The one-time publisher/token setup and the publish flow
-are documented in [PREPUBLISH.md](PREPUBLISH.md).
+are documented in [PREPUBLISH.md](PREPUBLISH.md). The listing metadata for
+both registries and the prepared `kotoshu-vscode-0.1.0.vsix` build are in
+[store/](store/README.md); nothing has been published yet.
 
 ## Development
 

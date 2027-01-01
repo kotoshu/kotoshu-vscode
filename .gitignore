@@ -3,4 +3,5 @@ dist/
 out/
 .vscode-test/
 *.vsix
+!artifacts/*.vsix
 .DS_Store

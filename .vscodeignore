@@ -3,6 +3,8 @@
 .github/**
 scripts/**
 PREPUBLISH.md
+store/**
+artifacts/**
 src/**
 out/**
 test-fixture/**
