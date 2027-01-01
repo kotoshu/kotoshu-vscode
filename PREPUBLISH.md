@@ -4,6 +4,10 @@ Owner-only steps. Everything here needs credentials that live with the
 owner, never in this repo. Once the one-time setup below is done, each
 release is: bump version, push tag, done.
 
+The prepared listing metadata for both registries and a built
+`kotoshu-vscode-0.1.0.vsix` are recorded in [store/](store/README.md); the
+registries have not been published to.
+
 ## One-time setup
 
 ### 1. Visual Studio Marketplace publisher
