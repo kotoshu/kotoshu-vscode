@@ -51,7 +51,7 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: "4.1"
 
       # The kotoshu-lsp 0.1.0 gem published on RubyGems is EMPTY: its
       # gemspec collects files with git ls-files and the .gem was built
