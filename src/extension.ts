@@ -35,6 +35,11 @@ const DEBUG = process.env.KOTOSHU_VSCODE_DEBUG === '1';
 
 let client: LanguageClient | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
+// Fallback registration of `kotoshu.addToPersonalDictionary` for servers
+// that do not advertise the command. When the server advertises it,
+// vscode-languageclient registers the command itself (forwarding to
+// workspace/executeCommand), so the extension must not register it again.
+let fallbackDictionaryCommand: vscode.Disposable | undefined;
 
 /**
  * The exact diagnostic objects the client created from the server's
@@ -60,10 +65,6 @@ export function activate(_context: vscode.ExtensionContext): void {
 
   _context.subscriptions.push(
     vscode.commands.registerCommand('kotoshu.restartServer', () => void startClient()),
-    vscode.commands.registerCommand(
-      'kotoshu.addToPersonalDictionary',
-      (uri?: unknown, range?: unknown) => void addWordToPersonalDictionary(uri, range),
-    ),
     vscode.workspace.onDidChangeConfiguration(onConfigurationChanged),
   );
 
@@ -207,6 +208,7 @@ async function startClient(): Promise<void> {
   const resolved = resolveServer();
   if (!resolved) {
     console.error('[kotoshu] no kotoshu-lsp server found');
+    ensureDictionaryCommand();
     showMissingServerHelp();
     return;
   }
@@ -236,9 +238,10 @@ async function startClient(): Promise<void> {
 
   applyTraceSetting();
 
-  client.start().catch((err) => {
+  client.start().then(() => ensureDictionaryCommand()).catch((err) => {
     outputChannel?.appendLine(`Server failed to start: ${String(err)}`);
     console.error('[kotoshu] server failed to start:', err);
+    ensureDictionaryCommand();
     showMissingServerHelp();
   });
   client.onDidChangeState((event) => {
@@ -279,6 +282,28 @@ function clientOptions(): LanguageClientOptions {
     traceOutputChannel: outputChannel,
     errorHandler,
     middleware: {
+      // The server advertises kotoshu.addToPersonalDictionary, so
+      // vscode-languageclient registers the command itself and forwards
+      // it to workspace/executeCommand. A palette invocation carries no
+      // arguments; fill them from the word under the cursor so the
+      // server can add it (quickfix invocations already carry uri+range).
+      executeCommand: (command, args, next) => {
+        if (
+          command === 'kotoshu.addToPersonalDictionary' &&
+          (!args || args.length === 0)
+        ) {
+          const editor = vscode.window.activeTextEditor;
+          if (editor) {
+            const range =
+              editor.document.getWordRangeAtPosition(editor.selection.active) ??
+              editor.selection;
+            const protocolRange = client!.code2ProtocolConverter.asRange(range);
+            return next(command, [editor.document.uri.toString(), protocolRange]);
+          }
+          return Promise.resolve(undefined);
+        }
+        return next(command, args);
+      },
       // Keep the published diagnostics per URI (see diagnosticsByUri).
       handleDiagnostics: (uri, diagnostics, next) => {
         if (DEBUG) {
@@ -439,6 +464,26 @@ function serverSupportsAddToDictionary(): boolean {
   const commands =
     client?.initializeResult?.capabilities?.executeCommandProvider?.commands;
   return Array.isArray(commands) && commands.includes('kotoshu.addToPersonalDictionary');
+}
+
+/**
+ * Register the fallback kotoshu.addToPersonalDictionary command when the
+ * connected server does not advertise it. When the server does advertise
+ * it, vscode-languageclient has already registered the command (forwarding
+ * to workspace/executeCommand) and the fallback is disposed.
+ */
+function ensureDictionaryCommand(): void {
+  if (serverSupportsAddToDictionary()) {
+    fallbackDictionaryCommand?.dispose();
+    fallbackDictionaryCommand = undefined;
+    return;
+  }
+  if (!fallbackDictionaryCommand) {
+    fallbackDictionaryCommand = vscode.commands.registerCommand(
+      'kotoshu.addToPersonalDictionary',
+      (uri?: unknown, range?: unknown) => void addWordToPersonalDictionary(uri, range),
+    );
+  }
 }
 
 function personalDictionaryPath(): string {

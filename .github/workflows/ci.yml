@@ -51,20 +51,15 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: "4.1"
 
-      # The kotoshu-lsp 0.1.0 gem published on RubyGems is EMPTY: its
-      # gemspec collects files with git ls-files and the .gem was built
-      # outside a git checkout, so it ships no lib/ and no exe/. Until
-      # the owner republishes a fixed gem, build and install 0.1.0 from
-      # the exact source commit (27aada2, the 0.1.0 release commit)
-      # inside a clone so git ls-files lists the files.
-      - name: Install kotoshu-lsp 0.1.0 server from source
+      # Install the published kotoshu-lsp gem: 0.1.1 or later is the
+      # supported line (the first 0.1.0 gem on RubyGems was empty), and
+      # 0.1.2+ depends on kotoshu ~> 1.0, whose precompiled native gem
+      # supports Ruby 4.1.
+      - name: Install kotoshu-lsp server
         run: |
-          git clone --quiet https://github.com/kotoshu/kotoshu-lsp.git /tmp/kotoshu-lsp
-          git -C /tmp/kotoshu-lsp checkout --quiet 27aada2
-          (cd /tmp/kotoshu-lsp && gem build kotoshu-lsp.gemspec)
-          gem install /tmp/kotoshu-lsp/kotoshu-lsp-0.1.0.gem --no-document
+          gem install kotoshu-lsp --no-document
           command -v kotoshu-lsp
 
       - name: Pre-warm the en dictionary cache
